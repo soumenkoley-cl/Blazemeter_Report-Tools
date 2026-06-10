@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BlazeMeter Report Generator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #12121a;
+    --surface2: #1a1a26;
+    --surface3: #22223a;
+    --border: rgba(255,255,255,0.08);
+    --border2: rgba(255,255,255,0.15);
+    --text: #f0f0ff;
+    --text2: #a0a0c0;
+    --text3: #606080;
+    --orange: #f97316;
+    --orange2: #ea580c;
+    --purple: #8b5cf6;
+    --purple2: #7c3aed;
+    --teal: #14b8a6;
+    --pink: #ec4899;
+    --green: #22c55e;
+    --red: #ef4444;
+    --yellow: #eab308;
+    --grad1: linear-gradient(135deg, #f97316, #ec4899);
+    --grad2: linear-gradient(135deg, #8b5cf6, #14b8a6);
+    --grad3: linear-gradient(135deg, #f97316, #8b5cf6);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Inter', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  .bg-orbs {
+    position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden;
+  }
+  .orb {
+    position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.12;
+    animation: float 8s ease-in-out infinite;
+  }
+  .orb1 { width: 400px; height: 400px; background: var(--orange); top: -100px; left: -100px; animation-delay: 0s; }
+  .orb2 { width: 350px; height: 350px; background: var(--purple); top: 30%; right: -80px; animation-delay: 2s; }
+  .orb3 { width: 300px; height: 300px; background: var(--teal); bottom: -80px; left: 30%; animation-delay: 4s; }
+  @keyframes float { 0%,100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-20px) scale(1.05); } }
+
+  .wrapper { position: relative; z-index: 1; max-width: 960px; margin: 0 auto; padding: 0 20px 60px; }
+
+  /* HERO */
+  .hero {
+    text-align: center; padding: 60px 20px 40px;
+  }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: rgba(249,115,22,0.12); border: 1px solid rgba(249,115,22,0.3);
+    border-radius: 99px; padding: 6px 16px; font-size: 12px; font-weight: 600;
+    color: var(--orange); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 20px;
+  }
+  .hero-badge span { width: 6px; height: 6px; border-radius: 50%; background: var(--orange); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(1.4)} }
+  .hero h1 {
+    font-size: clamp(32px, 5vw, 56px); font-weight: 900; line-height: 1.1;
+    background: var(--grad1); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    background-clip: text; margin-bottom: 14px;
+  }
+  .hero p { font-size: 16px; color: var(--text2); max-width: 520px; margin: 0 auto 32px; line-height: 1.7; }
+
+  /* STAT PILLS */
+  .stat-row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; margin-bottom: 48px; }
+  .stat-pill {
+    background: var(--surface2); border: 1px solid var(--border2); border-radius: 12px;
+    padding: 12px 20px; text-align: center; min-width: 110px;
+  }
+  .stat-pill .val { font-size: 22px; font-weight: 800; }
+  .stat-pill .lbl { font-size: 11px; color: var(--text3); font-weight: 500; text-transform: uppercase; letter-spacing: 0.06em; margin-top: 2px; }
+  .v-orange { color: var(--orange); }
+  .v-purple { color: var(--purple); }
+  .v-teal { color: var(--teal); }
+  .v-pink { color: var(--pink); }
+
+  /* TABS */
+  .tab-row {
+    display: flex; background: var(--surface2); border: 1px solid var(--border); border-radius: 16px;
+    padding: 5px; gap: 4px; margin-bottom: 24px;
+  }
+  .tab-btn {
+    flex: 1; padding: 11px 16px; border: none; background: none; cursor: pointer;
+    color: var(--text3); font-size: 13px; font-weight: 500; border-radius: 12px;
+    transition: all 0.2s; font-family: 'Inter', sans-serif; display: flex; align-items: center; justify-content: center; gap: 7px;
+  }
+  .tab-btn:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+  .tab-btn.active { background: var(--grad1); color: #fff; font-weight: 600; box-shadow: 0 4px 20px rgba(249,115,22,0.3); }
+
+  /* CARDS */
+  .card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
+    padding: 28px; margin-bottom: 20px;
+  }
+  .card-title { font-size: 15px; font-weight: 700; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
+  .card-icon {
+    width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 16px;
+  }
+  .icon-orange { background: rgba(249,115,22,0.15); }
+  .icon-purple { background: rgba(139,92,246,0.15); }
+  .icon-teal { background: rgba(20,184,166,0.15); }
+
+  /* INPUTS */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 7px; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: 12px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; }
+  input, select, textarea {
+    background: var(--surface2); border: 1px solid var(--border2); border-radius: 10px;
+    padding: 11px 14px; color: var(--text); font-size: 13px; font-family: 'Inter', sans-serif;
+    transition: border 0.2s, box-shadow 0.2s; outline: none; width: 100%;
+  }
+  input:focus, select:focus, textarea:focus {
+    border-color: var(--orange); box-shadow: 0 0 0 3px rgba(249,115,22,0.15);
+  }
+  input::placeholder, textarea::placeholder { color: var(--text3); }
+  textarea { resize: vertical; min-height: 80px; }
+  select option { background: var(--surface2); }
+
+  /* DROP ZONE */
+  .drop-zone {
+    border: 2px dashed var(--border2); border-radius: 16px; padding: 36px 24px; text-align: center;
+    cursor: pointer; transition: all 0.2s; position: relative;
+    background: linear-gradient(135deg, rgba(249,115,22,0.03), rgba(139,92,246,0.03));
+  }
+  .drop-zone:hover, .drop-zone.drag { border-color: var(--orange); background: rgba(249,115,22,0.06); }
+  .drop-zone.done { border-color: var(--green); background: rgba(34,197,94,0.05); border-style: solid; }
+  .drop-icon { font-size: 40px; margin-bottom: 12px; }
+  .drop-zone p { font-size: 14px; color: var(--text2); margin-bottom: 6px; }
+  .drop-zone span { font-size: 12px; color: var(--text3); }
+
+  /* BUTTONS */
+  .btn-primary {
+    width: 100%; padding: 14px; border: none; border-radius: 12px; cursor: pointer;
+    background: var(--grad1); color: #fff; font-size: 14px; font-weight: 700;
+    font-family: 'Inter', sans-serif; letter-spacing: 0.02em;
+    transition: all 0.2s; box-shadow: 0 4px 20px rgba(249,115,22,0.3);
+  }
+  .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 8px 30px rgba(249,115,22,0.4); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  .btn-sec {
+    padding: 9px 18px; border: 1px solid var(--border2); border-radius: 10px; cursor: pointer;
+    background: transparent; color: var(--text); font-size: 13px; font-weight: 500;
+    font-family: 'Inter', sans-serif; transition: all 0.2s;
+  }
+  .btn-sec:hover { background: var(--surface2); border-color: var(--orange); color: var(--orange); }
+
+  .btn-dl {
+    padding: 10px 20px; border: none; border-radius: 10px; cursor: pointer;
+    background: var(--grad2); color: #fff; font-size: 13px; font-weight: 600;
+    font-family: 'Inter', sans-serif; transition: all 0.2s;
+  }
+  .btn-dl:hover { transform: translateY(-1px); box-shadow: 0 4px 16px rgba(139,92,246,0.4); }
+
+  /* STATUS */
+  .status-msg { font-size: 12px; margin-top: 10px; min-height: 18px; padding: 0 2px; }
+  .status-ok { color: var(--green); }
+  .status-err { color: var(--red); }
+  .status-info { color: var(--text2); }
+
+  /* LOADER */
+  .loader { display: none; text-align: center; padding: 12px; }
+  .loader.show { display: block; }
+  .spinner {
+    width: 28px; height: 28px; border: 3px solid var(--border2); border-top-color: var(--orange);
+    border-radius: 50%; animation: spin 0.7s linear infinite; margin: 0 auto 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* PREVIEW */
+  .preview-wrap { display: none; }
+  .preview-wrap.show { display: block; }
+  .preview-header {
+    display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;
+  }
+  .preview-title { font-size: 18px; font-weight: 800; }
+  .btn-group { display: flex; gap: 10px; }
+
+  .metrics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .metric-box {
+    background: var(--surface2); border: 1px solid var(--border); border-radius: 14px;
+    padding: 16px; position: relative; overflow: hidden;
+  }
+  .metric-box::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; }
+  .mb-orange::before { background: var(--grad1); }
+  .mb-purple::before { background: var(--grad2); }
+  .mb-teal::before { background: linear-gradient(90deg, var(--teal), var(--green)); }
+  .mb-pink::before { background: linear-gradient(90deg, var(--pink), var(--purple)); }
+  .metric-box .m-lbl { font-size: 11px; color: var(--text3); font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 8px; }
+  .metric-box .m-val { font-size: 22px; font-weight: 800; line-height: 1; }
+
+  /* SECTION HEADERS */
+  .section-hdr {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+    padding-bottom: 10px; border-bottom: 1px solid var(--border);
+  }
+  .section-hdr h3 { font-size: 14px; font-weight: 700; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dot-orange { background: var(--orange); }
+  .dot-purple { background: var(--purple); }
+  .dot-teal { background: var(--teal); }
+
+  /* SCENARIO BADGES */
+  .scenario-list { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .sc-badge {
+    padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 600;
+    border: 1px solid; font-family: 'JetBrains Mono', monospace;
+  }
+  .sc-b1 { background: rgba(249,115,22,0.1); border-color: rgba(249,115,22,0.3); color: #fb923c; }
+  .sc-b2 { background: rgba(139,92,246,0.1); border-color: rgba(139,92,246,0.3); color: #a78bfa; }
+  .sc-b3 { background: rgba(20,184,166,0.1); border-color: rgba(20,184,166,0.3); color: #2dd4bf; }
+  .sc-b4 { background: rgba(236,72,153,0.1); border-color: rgba(236,72,153,0.3); color: #f472b6; }
+
+  /* TABLE */
+  .tbl-wrap { overflow-x: auto; border-radius: 12px; border: 1px solid var(--border); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  thead th {
+    background: var(--surface2); padding: 11px 14px; text-align: left;
+    font-size: 11px; font-weight: 600; color: var(--text3); text-transform: uppercase;
+    letter-spacing: 0.06em; border-bottom: 1px solid var(--border);
+  }
+  tbody td { padding: 10px 14px; border-bottom: 1px solid var(--border); color: var(--text); }
+  tbody tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: rgba(255,255,255,0.02); }
+  .row-slow td { background: rgba(239,68,68,0.08) !important; }
+  .row-slow .avg-val { color: var(--red); font-weight: 700; }
+  .avg-ok { color: var(--green); font-weight: 600; }
+  .avg-warn { color: var(--yellow); font-weight: 600; }
+
+  /* ABOVE 5S SECTION */
+  .above5-hdr {
+    display: flex; align-items: center; gap: 10px; margin: 20px 0 12px;
+  }
+  .above5-badge {
+    background: rgba(239,68,68,0.15); border: 1px solid rgba(239,68,68,0.3);
+    color: var(--red); font-size: 11px; font-weight: 700; padding: 3px 10px; border-radius: 99px;
+  }
+
+  /* CONFIG TABLE */
+  .cfg-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .cfg-table td { padding: 10px 14px; border: 1px solid var(--border); color: var(--text); }
+  .cfg-table thead th { background: var(--surface3); padding: 10px 14px; font-size: 12px; font-weight: 600; color: var(--text2); border: 1px solid var(--border); text-align: center; }
+  .cfg-table td:first-child { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--orange); }
+
+  /* OBS TABLE */
+  .obs-row { display: grid; grid-template-columns: 220px 1fr; border-bottom: 1px solid var(--border); }
+  .obs-row:last-child { border-bottom: none; }
+  .obs-key { padding: 14px 16px; font-size: 13px; font-weight: 600; color: var(--text2); background: rgba(255,255,255,0.02); }
+  .obs-val { padding: 14px 16px; font-size: 13px; color: var(--text); white-space: pre-wrap; line-height: 1.8; }
+
+  /* API DOCS */
+  .api-card {
+    background: var(--surface2); border: 1px solid var(--border2); border-radius: 14px;
+    padding: 18px 20px; margin-bottom: 12px;
+  }
+  .api-method {
+    display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 6px;
+    font-size: 11px; font-weight: 700; font-family: 'JetBrains Mono', monospace; margin-right: 10px;
+  }
+  .method-post { background: rgba(249,115,22,0.15); color: var(--orange); }
+  .method-get { background: rgba(34,197,94,0.15); color: var(--green); }
+  .api-path { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--text); }
+  .api-desc { font-size: 12px; color: var(--text3); margin-top: 6px; }
+  pre.code-block {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 10px;
+    padding: 14px 16px; font-size: 12px; font-family: 'JetBrains Mono', monospace;
+    color: #a5f3fc; overflow-x: auto; margin-top: 10px; line-height: 1.7;
+  }
+
+  .filter-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+  .filter-bar select { width: auto; padding: 7px 12px; font-size: 12px; }
+
+  @media (max-width: 600px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .obs-row { grid-template-columns: 1fr; }
+    .obs-key { border-bottom: 1px solid var(--border); padding: 10px 14px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="bg-orbs">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+</div>
+
+<div class="wrapper">
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-badge"><span></span> Live Tool</div>
+    <h1>BlazeMeter<br>Report Generator</h1>
+    <p>Auto-fill your performance test report from BlazeMeter data. Zero manual effort — connect via API, upload CSV, or enter data manually.</p>
+  </div>
+
+  <div class="stat-row">
+    <div class="stat-pill"><div class="val v-orange">3</div><div class="lbl">Report Sheets</div></div>
+    <div class="stat-pill"><div class="val v-purple">Auto</div><div class="lbl">Excel Fill</div></div>
+    <div class="stat-pill"><div class="val v-teal">REST</div><div class="lbl">API Ready</div></div>
+    <div class="stat-pill"><div class="val v-pink">5s</div><div class="lbl">Threshold Alert</div></div>
+  </div>
+
+  <!-- TABS -->
+  <div class="tab-row">
+    <button class="tab-btn active" onclick="switchTab('api',this)">🔌 API Mode</button>
+    <button class="tab-btn" onclick="switchTab('csv',this)">📁 CSV Upload</button>
+    <button class="tab-btn" onclick="switchTab('manual',this)">✏️ Manual Entry</button>
+    <button class="tab-btn" onclick="switchTab('apidocs',this)">📖 API Docs</button>
+  </div>
+
+  <!-- API MODE -->
+  <div id="tab-api">
+    <div class="card">
+      <div class="card-title"><div class="card-icon icon-orange">🔑</div>BlazeMeter credentials</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label>API Key ID</label>
+          <input id="api-key-id" type="text" placeholder="e.g. 5e3f9abc...">
+        </div>
+        <div class="form-group">
+          <label>API Secret</label>
+          <input id="api-secret" type="password" placeholder="••••••••••••">
+        </div>
+        <div class="form-group">
+          <label>Master (Test Run) ID</label>
+          <input id="master-id" type="text" placeholder="e.g. 12345678">
+        </div>
+        <div class="form-group" style="justify-content:flex-end;">
+          <label style="opacity:0">.</label>
+          <button class="btn-primary" onclick="fetchBlazemeter()">🚀 Fetch & Generate Report</button>
+        </div>
+      </div>
+      <div class="loader" id="api-loader"><div class="spinner"></div><div style="font-size:13px;color:var(--text2)">Connecting to BlazeMeter...</div></div>
+      <div class="status-msg" id="api-status"></div>
+      <div style="margin-top:16px; padding:12px 14px; background:rgba(139,92,246,0.08); border:1px solid rgba(139,92,246,0.2); border-radius:10px; font-size:12px; color:var(--text2); line-height:1.7;">
+        💡 Find your API key: BlazeMeter → Account Settings → API Keys<br>
+        💡 Master ID is in the URL: blazemeter.com/app/#/masters/<strong style="color:var(--purple)">12345678</strong>/summary
+      </div>
+    </div>
+  </div>
+
+  <!-- CSV UPLOAD -->
+  <div id="tab-csv" style="display:none">
+    <div class="card">
+      <div class="card-title"><div class="card-icon icon-purple">📂</div>Upload BlazeMeter export</div>
+      <div class="drop-zone" id="csv-zone" onclick="document.getElementById('csv-file').click()">
+        <div class="drop-icon">📊</div>
+        <p id="csv-label">Drop your BlazeMeter CSV / JTL file here</p>
+        <span>Supports .csv, .jtl, .tsv — Click to browse</span>
+        <input type="file" id="csv-file" accept=".csv,.jtl,.tsv" style="display:none">
+      </div>
+      <div class="loader" id="csv-loader"><div class="spinner"></div><div style="font-size:13px;color:var(--text2)">Parsing file...</div></div>
+      <div class="status-msg" id="csv-status"></div>
+    </div>
+  </div>
+
+  <!-- MANUAL ENTRY -->
+  <div id="tab-manual" style="display:none">
+    <div class="card">
+      <div class="card-title"><div class="card-icon icon-teal">⚙️</div>Load test configuration</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Environment</label><input id="m-env" value="Performance"></div>
+        <div class="form-group"><label>Version under test</label><input id="m-ver" placeholder="e.g. EE-4.38.0-2026.6.1.21549"></div>
+        <div class="form-group"><label>Load level</label><input id="m-load" value="1X Load"></div>
+        <div class="form-group"><label>Total virtual users</label><input id="m-vu" placeholder="e.g. 16" type="number"></div>
+        <div class="form-group full"><label>Scenario names (one per line)</label>
+          <textarea id="m-scenarios" placeholder="ASM_S1_AgentEdit&#10;ASM_S2_AgentAddRemoveFromTeam&#10;ASM_S4_OfficeAddDeleteNewAddress&#10;MB_S1_BrokerDashboard"></textarea>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><div class="card-icon icon-orange">📈</div>Observations</div>
+      <div class="form-grid">
+        <div class="form-group"><label>Avg response time (s)</label><input id="m-art" placeholder="e.g. 3.5"></div>
+        <div class="form-group"><label>Overall test duration</label><input id="m-dur" placeholder="e.g. 1 hour 1 minute"></div>
+        <div class="form-group"><label>App CPU peak (%)</label><input id="m-cpu" placeholder="e.g. 214.76"></div>
+        <div class="form-group"><label>DB CPU peak (%)</label><input id="m-dbcpu" placeholder="e.g. 55.55"></div>
+        <div class="form-group"><label>DB connections peak</label><input id="m-dbconn" placeholder="e.g. 81.25"></div>
+        <div class="form-group"><label>Error codes</label><input id="m-errcodes" value="No errors found"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><div class="card-icon icon-purple">📋</div>Transaction data</div>
+      <div style="font-size:12px; color:var(--text3); margin-bottom:10px; font-family:'JetBrains Mono',monospace; background:var(--surface2); padding:10px 14px; border-radius:8px;">
+        Format: ScenarioName, TestStep, AvgResponseTime(s)
+      </div>
+      <textarea id="m-txns" style="min-height:120px;font-family:'JetBrains Mono',monospace;font-size:12px;" placeholder="ASM_S1_AgentEdit,ASM_S1_01_Launch URL,0.2&#10;ASM_S1_AgentEdit,ASM_S1_02_Login,10.84&#10;ASM_S2_AgentAddRemoveFromTeam,ASM_S2_01_Launch URL,0.12&#10;MB_S1_BrokerDashboard,MBL_S1_02_Login,2.48"></textarea>
+      <button class="btn-primary" style="margin-top:16px" onclick="buildFromManual()">⚡ Generate Report Preview</button>
+    </div>
+  </div>
+
+  <!-- API DOCS -->
+  <div id="tab-apidocs" style="display:none">
+    <div class="card">
+      <div class="card-title"><div class="card-icon icon-purple">📖</div>REST API documentation</div>
+      <div style="font-size:13px; color:var(--text2); margin-bottom:20px; line-height:1.7;">
+        Run the Python backend locally on <strong style="color:var(--orange)">http://localhost:8000</strong>. All endpoints return JSON. Download the Python file below.
+      </div>
+
+      <div class="api-card">
+        <div><span class="api-method method-get">GET</span><span class="api-path">/health</span></div>
+        <div class="api-desc">Check API is running</div>
+        <pre class="code-block">curl http://localhost:8000/health
+→ {"status": "ok", "timestamp": "2026-06-10T..."}</pre>
+      </div>
+
+      <div class="api-card">
+        <div><span class="api-method method-post">POST</span><span class="api-path">/api/fetch-blazemeter</span></div>
+        <div class="api-desc">Fetch test data from BlazeMeter API and return structured JSON</div>
+        <pre class="code-block">curl -X POST http://localhost:8000/api/fetch-blazemeter \
+  -H "Content-Type: application/json" \
+  -d '{"api_key_id":"YOUR_KEY","api_secret":"YOUR_SECRET","master_id":"12345678"}'</pre>
+      </div>
+
+      <div class="api-card">
+        <div><span class="api-method method-post">POST</span><span class="api-path">/api/parse-csv</span></div>
+        <div class="api-desc">Upload a BlazeMeter CSV/JTL file and get structured JSON back</div>
+        <pre class="code-block">curl -X POST http://localhost:8000/api/parse-csv \
+  -F "file=@results.csv"</pre>
+      </div>
+
+      <div class="api-card">
+        <div><span class="api-method method-post">POST</span><span class="api-path">/api/generate-report</span></div>
+        <div class="api-desc">Send structured JSON data → receive filled Excel (.xlsx) file</div>
+        <pre class="code-block">curl -X POST http://localhost:8000/api/generate-report \
+  -H "Content-Type: application/json" \
+  -d @report_data.json \
+  --output performance_report.xlsx</pre>
+      </div>
+
+      <div class="api-card">
+        <div><span class="api-method method-post">POST</span><span class="api-path">/api/full-pipeline</span></div>
+        <div class="api-desc">One call: BlazeMeter credentials → download filled Excel report directly</div>
+        <pre class="code-block">curl -X POST http://localhost:8000/api/full-pipeline \
+  -H "Content-Type: application/json" \
+  -d '{"api_key_id":"KEY","api_secret":"SECRET","master_id":"ID"}' \
+  --output report.xlsx</pre>
+      </div>
+
+      <div style="margin-top:20px;">
+        <div style="font-size:13px; font-weight:600; color:var(--text2); margin-bottom:10px;">Run locally</div>
+        <pre class="code-block">pip install fastapi uvicorn httpx openpyxl python-multipart
+uvicorn main:app --reload --port 8000
+
+# Interactive API docs at:
+# http://localhost:8000/docs</pre>
+      </div>
+      <button class="btn-dl" style="margin-top:16px;width:100%" onclick="downloadPython()">⬇️ Download Python API (main.py)</button>
+    </div>
+  </div>
+
+  <!-- PREVIEW SECTION -->
+  <div class="preview-wrap" id="preview-section">
+    <div class="preview-header">
+      <div class="preview-title" style="background:var(--grad1);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;">Report Preview</div>
+      <div class="btn-group">
+        <button class="btn-sec" onclick="copyReportJSON()">📋 Copy JSON</button>
+        <button class="btn-dl" onclick="downloadExcel()">⬇️ Download .xlsx</button>
+      </div>
+    </div>
+
+    <!-- METRICS -->
+    <div class="metrics-grid" id="p-metrics"></div>
+
+    <!-- CONFIG CARD -->
+    <div class="card">
+      <div class="section-hdr"><div class="dot dot-orange"></div><h3>Load test configuration</h3></div>
+      <div style="overflow-x:auto; border-radius:10px; border:1px solid var(--border);">
+        <table style="width:100%; border-collapse:collapse; font-size:13px;">
+          <tbody id="p-config-body"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:16px;">
+        <div style="font-size:12px; font-weight:600; color:var(--text3); text-transform:uppercase; letter-spacing:0.06em; margin-bottom:10px;">Scenario configuration</div>
+        <div style="overflow-x:auto; border-radius:10px; border:1px solid var(--border);">
+          <table class="cfg-table"><thead><tr><th>Scenario</th><th>VUs</th><th>Iterations</th><th>Think time</th><th>Ramp up</th></tr></thead><tbody id="p-sc-config"></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <!-- OBSERVATIONS CARD -->
+    <div class="card">
+      <div class="section-hdr"><div class="dot dot-purple"></div><h3>Observations</h3></div>
+      <div style="border:1px solid var(--border); border-radius:12px; overflow:hidden;">
+        <div id="p-obs-rows"></div>
+      </div>
+    </div>
+
+    <!-- TRANSACTIONS CARD -->
+    <div class="card">
+      <div class="section-hdr"><div class="dot dot-teal"></div><h3>Detailed response time</h3></div>
+      <div class="filter-bar">
+        <select id="txn-filter" onchange="filterTxns()"></select>
+        <span id="slow-badge" style="display:none" class="above5-badge"></span>
+      </div>
+      <div class="tbl-wrap">
+        <table><thead><tr><th>Scenario</th><th>Test step</th><th>Avg response (s)</th></tr></thead><tbody id="p-txn-body"></tbody></table>
+      </div>
+      <div id="above5-wrap" style="display:none">
+        <div class="above5-hdr"><span style="font-size:14px;font-weight:700;color:var(--red)">⚠ Transactions above 5s</span><span id="above5-count" class="above5-badge"></span></div>
+        <div class="tbl-wrap"><table><thead><tr><th>Scenario</th><th>Test step</th><th>Avg response (s)</th></tr></thead><tbody id="p-above5-body"></tbody></table></div>
+      </div>
+    </div>
+
+    <div class="status-msg status-info" id="main-status"></div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+let reportData = null;
+let allTxns = [];
+
+function switchTab(name, btn) {
+  ['api','csv','manual','apidocs'].forEach(t => document.getElementById('tab-'+t).style.display = t===name?'':'none');
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function setStatus(id, msg, type='info') {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'status-msg status-' + type;
+}
+
+function showLoader(id, show) {
+  const el = document.getElementById(id);
+  if (el) el.className = 'loader' + (show ? ' show' : '');
+}
+
+const SC_COLORS = ['sc-b1','sc-b2','sc-b3','sc-b4'];
+
+async function fetchBlazemeter() {
+  const keyId = document.getElementById('api-key-id').value.trim();
+  const secret = document.getElementById('api-secret').value.trim();
+  const masterId = document.getElementById('master-id').value.trim();
+  if (!keyId || !secret || !masterId) { setStatus('api-status','Please fill in all three fields.','err'); return; }
+
+  showLoader('api-loader', true);
+  setStatus('api-status','');
+
+  const creds = btoa(keyId + ':' + secret);
+  const headers = { 'Authorization': 'Basic ' + creds };
+  const base = 'https://a.blazemeter.com/api/v4';
+
+  try {
+    const [sumR, txnR, masterR] = await Promise.all([
+      fetch(`${base}/data/masters/${masterId}/reports/main/summary`, { headers }),
+      fetch(`${base}/data/masters/${masterId}/reports/hits/transactions`, { headers }),
+      fetch(`${base}/masters/${masterId}`, { headers })
+    ]);
+    if (sumR.status === 401) throw new Error('Invalid credentials. Check API key ID and secret.');
+    if (sumR.status === 404) throw new Error('Master ID not found. Check the test run ID.');
+    const summary = await sumR.json();
+    const txns = await txnR.json();
+    const master = masterR.ok ? await masterR.json() : { result: {} };
+    reportData = mapBlazeData(summary, txns, master);
+    renderPreview(reportData);
+    setStatus('api-status', '✅ Data fetched successfully from BlazeMeter.', 'ok');
+  } catch(e) {
+    setStatus('api-status', '❌ ' + e.message + ' — Try CSV upload or manual entry.', 'err');
+  } finally {
+    showLoader('api-loader', false);
+  }
+}
+
+function mapBlazeData(summary, txnData, master) {
+  const s = summary?.result || {};
+  const items = txnData?.result?.data || txnData?.result || [];
+  const list = Array.isArray(items) ? items : [];
+  const txnList = [], scenarios = {};
+  list.forEach(item => {
+    const lb = item.lb || item.labelName || '';
+    const avg = parseFloat(((item.avg || item.avgResponseTime || 0) / 1000).toFixed(2));
+    const parts = lb.split('_');
+    const sc = parts.length >= 2 ? parts.slice(0,2).join('_') : parts[0];
+    txnList.push({ scenario: sc, step: lb, avg });
+    if (!scenarios[sc]) scenarios[sc] = { samples: 0, errors: 0 };
+    scenarios[sc].samples += (item.n || 0);
+    scenarios[sc].errors += (item.fail || 0);
+  });
+  const scNames = Object.keys(scenarios);
+  const totalVU = s.users || 16;
+  const overallAvg = txnList.length ? (txnList.reduce((a,b)=>a+b.avg,0)/txnList.length).toFixed(2) : '0';
+  const totalSamples = Object.values(scenarios).reduce((a,b)=>a+b.samples,0);
+  const totalErrors = Object.values(scenarios).reduce((a,b)=>a+b.errors,0);
+  const errPct = totalSamples > 0 ? ((totalErrors/totalSamples)*100).toFixed(1) : '0';
+  return {
+    tool: 'Load Test / BlazeMeter', env: 'Performance',
+    version: master?.result?.note || '—', load: '1X Load', total_vu: totalVU,
+    scenarios: scNames,
+    scenario_config: scNames.map(sc => ({ name: sc, vu: Math.max(1, Math.round(totalVU/Math.max(scNames.length,1))), iterations: 5, think_time: '—', ramp_up: '1 min' })),
+    avg_response_time: overallAvg + 's', error_pct: errPct + '%',
+    error_codes: errPct === '0' ? 'No errors found' : 'Check detailed errors',
+    duration: s.duration ? formatDur(s.duration) : '—',
+    duration_per_scenario: scNames.map(sc => sc+': —').join('\n'),
+    samples_per_scenario: Object.entries(scenarios).map(([k,v]) => k+': '+v.samples).join('\n'),
+    app_cpu: '—', db_cpu: '—', db_conn: '—', transactions: txnList
+  };
+}
+
+function formatDur(ms) {
+  const m = Math.round(ms/60000);
+  return m >= 60 ? `${Math.floor(m/60)} hour ${m%60} minutes` : `${m} minutes`;
+}
+
+function parseCsv(text) {
+  const lines = text.trim().split('\n').filter(Boolean);
+  if (!lines.length) throw new Error('Empty file');
+  const h = lines[0].split(',').map(c=>c.trim().replace(/^"|"$/g,'').toLowerCase());
+  // Prefer "element label" over "label id"; otherwise any column containing "label" (but not an id column)
+  let li = h.findIndex(x=>x==='element label');
+  if (li < 0) li = h.findIndex(x=>['label','transaction','sampler label'].includes(x));
+  if (li < 0) li = h.findIndex(x=>x.includes('label') && !x.includes('id'));
+  // Match "avg. response time (ms)", "average", "avg", "elapsed", etc.
+  let ai = h.findIndex(x=>['average','avg','elapsed','average response time'].includes(x));
+  if (ai < 0) ai = h.findIndex(x=>x.includes('response time') || x.startsWith('avg'));
+  let si = h.findIndex(x=>['samples','count','n','# samples'].includes(x));
+  if (si < 0) si = h.findIndex(x=>x.includes('samples'));
+  const fi = h.findIndex(x=>x.includes('error'));
+  const avgIsMs = ai >= 0 && h[ai].includes('ms');   // header explicitly states milliseconds
+  const txnList = [], scenarios = {};
+  lines.slice(1).forEach(line => {
+    const cols = line.split(',').map(c=>c.trim().replace(/^"|"$/g,''));
+    const label = li >= 0 ? cols[li] : cols[0];
+    if (!label || ['overall','total','all'].includes(label.toLowerCase())) return;
+    const raw = ai >= 0 ? parseFloat(cols[ai])||0 : 0;
+    // If header says ms, always convert; otherwise fall back to the >100 heuristic
+    const avg = avgIsMs ? parseFloat((raw/1000).toFixed(2))
+                        : (raw > 100 ? parseFloat((raw/1000).toFixed(2)) : parseFloat(raw.toFixed(2)));
+    const samples = si >= 0 ? parseInt(cols[si])||0 : 0;
+    const errRaw = fi >= 0 ? parseFloat(cols[fi].replace('%',''))||0 : 0;
+    const parts = label.split('_');
+    const sc = parts.length >= 2 ? parts.slice(0,2).join('_') : parts[0];
+    txnList.push({ scenario: sc, step: label, avg });
+    if (!scenarios[sc]) scenarios[sc] = { samples: 0, errors: 0 };
+    scenarios[sc].samples += samples;
+    scenarios[sc].errors += errRaw > 1 ? errRaw : Math.round(errRaw * samples / 100);
+  });
+  const scNames = Object.keys(scenarios);
+  const overallAvg = txnList.length ? (txnList.reduce((a,b)=>a+b.avg,0)/txnList.length).toFixed(2) : '0';
+  const totalSamples = Object.values(scenarios).reduce((a,b)=>a+b.samples,0);
+  const totalErrors = Object.values(scenarios).reduce((a,b)=>a+b.errors,0);
+  const errPct = totalSamples > 0 ? ((totalErrors/totalSamples)*100).toFixed(1) : '0';
+  return {
+    tool: 'Load Test / BlazeMeter', env: 'Performance', version: '—', load: '1X Load',
+    total_vu: scNames.length * 4, scenarios: scNames,
+    scenario_config: scNames.map(sc=>({name:sc,vu:4,iterations:5,think_time:'—',ramp_up:'1 min'})),
+    avg_response_time: overallAvg+'s', error_pct: errPct+'%',
+    error_codes: errPct==='0' ? 'No errors found' : 'Check detailed errors',
+    duration: '—', duration_per_scenario: scNames.map(sc=>sc+': —').join('\n'),
+    samples_per_scenario: Object.entries(scenarios).map(([k,v])=>k+': '+v.samples).join('\n'),
+    app_cpu:'—', db_cpu:'—', db_conn:'—', transactions: txnList
+  };
+}
+
+function buildFromManual() {
+  const scenarios = document.getElementById('m-scenarios').value.trim().split('\n').map(s=>s.trim()).filter(Boolean);
+  const txnRaw = document.getElementById('m-txns').value.trim();
+  const txnList = txnRaw ? txnRaw.split('\n').filter(Boolean).map(l=>{const p=l.split(',').map(c=>c.trim());return{scenario:p[0],step:p[1],avg:parseFloat(p[2])||0};}) : [];
+  const scNames = scenarios.length ? scenarios : [...new Set(txnList.map(t=>t.scenario))];
+  const vu = parseInt(document.getElementById('m-vu').value)||16;
+  const art = document.getElementById('m-art').value.trim();
+  reportData = {
+    tool:'Load Test / BlazeMeter', env:document.getElementById('m-env').value||'Performance',
+    version:document.getElementById('m-ver').value||'—', load:document.getElementById('m-load').value||'1X Load',
+    total_vu:vu, scenarios:scNames,
+    scenario_config:scNames.map(sc=>({name:sc,vu:Math.round(vu/Math.max(scNames.length,1)),iterations:5,think_time:'—',ramp_up:'1 min'})),
+    avg_response_time:(art||'—')+(art&&!art.includes('s')?'s':''), error_pct:'0%',
+    error_codes:document.getElementById('m-errcodes').value||'No errors found',
+    duration:document.getElementById('m-dur').value||'—',
+    duration_per_scenario:scNames.map(sc=>sc+': —').join('\n'),
+    samples_per_scenario:scNames.map(sc=>sc+': —').join('\n'),
+    app_cpu:document.getElementById('m-cpu').value||'—',
+    db_cpu:document.getElementById('m-dbcpu').value||'—',
+    db_conn:document.getElementById('m-dbconn').value||'—',
+    transactions:txnList
+  };
+  renderPreview(reportData);
+}
+
+function renderPreview(d) {
+  allTxns = d.transactions || [];
+
+  const above5 = allTxns.filter(t=>t.avg>5);
+  const errNum = parseFloat(d.error_pct)||0;
+
+  document.getElementById('p-metrics').innerHTML = `
+    <div class="metric-box mb-orange"><div class="m-lbl">Avg response time</div><div class="m-val" style="color:var(--orange)">${d.avg_response_time}</div></div>
+    <div class="metric-box mb-purple"><div class="m-lbl">Total virtual users</div><div class="m-val" style="color:var(--purple)">${d.total_vu}</div></div>
+    <div class="metric-box mb-teal"><div class="m-lbl">Transactions</div><div class="m-val" style="color:var(--teal)">${allTxns.length}</div></div>
+    <div class="metric-box mb-pink"><div class="m-lbl">Error rate</div><div class="m-val" style="color:${errNum>0?'var(--red)':'var(--green)'}">${d.error_pct}</div></div>
+    <div class="metric-box mb-orange"><div class="m-lbl">Above 5s</div><div class="m-val" style="color:${above5.length>0?'var(--red)':'var(--green)'}">${above5.length}</div></div>
+    <div class="metric-box mb-purple"><div class="m-lbl">Scenarios</div><div class="m-val" style="color:var(--purple)">${d.scenarios.length}</div></div>
+  `;
+
+  const cfgRows = [
+    ['Test type / tool', d.tool],
+    ['Environment', d.env],
+    ['Version under test', d.version],
+    ['Load level', d.load],
+    ['Scenario description', d.scenarios.map((s,i)=>`<span class="sc-badge ${SC_COLORS[i%4]}">${s}</span>`).join(' ')]
+  ];
+  document.getElementById('p-config-body').innerHTML = cfgRows.map(([k,v])=>`
+    <tr>
+      <td style="padding:11px 14px;font-size:12px;font-weight:600;color:var(--text2);background:var(--surface2);width:220px;border-bottom:1px solid var(--border);white-space:nowrap">${k}</td>
+      <td style="padding:11px 14px;font-size:13px;border-bottom:1px solid var(--border)">${v}</td>
+    </tr>`).join('');
+
+  document.getElementById('p-sc-config').innerHTML = (d.scenario_config||[]).map(sc=>`
+    <tr>
+      <td>${sc.name}</td>
+      <td style="text-align:center">${sc.vu}</td>
+      <td style="text-align:center">${sc.iterations}</td>
+      <td style="text-align:center">${sc.think_time}</td>
+      <td style="text-align:center">${sc.ramp_up}</td>
+    </tr>`).join('');
+
+  const durText = 'Overall: ' + d.duration + '\n' + (d.duration_per_scenario||'');
+  const errText = 'Overall: ' + d.error_pct + '\n' + (d.scenarios||[]).map(s=>s+': 0 %').join('\n');
+  const obsRows = [
+    ['Average response time', d.avg_response_time],
+    ['Test duration (target 60 mins.)', durText],
+    ['Number of samples per scenario', d.samples_per_scenario||'—'],
+    ['App CPU peak', d.app_cpu||'—'],
+    ['DB CPU peak', d.db_cpu||'—'],
+    ['DB connections peak', d.db_conn||'—'],
+    ['Error percentage', errText],
+    ['Error codes', d.error_codes]
+  ];
+  document.getElementById('p-obs-rows').innerHTML = obsRows.map(([k,v])=>`
+    <div class="obs-row">
+      <div class="obs-key">${k}</div>
+      <div class="obs-val">${v}</div>
+    </div>`).join('');
+
+  const filter = document.getElementById('txn-filter');
+  filter.innerHTML = '<option value="all">All scenarios</option>' + [...new Set(allTxns.map(t=>t.scenario))].map(s=>`<option value="${s}">${s}</option>`).join('');
+
+  renderTxnTable(allTxns);
+
+  document.getElementById('preview-section').className = 'preview-wrap show';
+  document.getElementById('preview-section').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function filterTxns() {
+  const val = document.getElementById('txn-filter').value;
+  renderTxnTable(val==='all' ? allTxns : allTxns.filter(t=>t.scenario===val));
+}
+
+function renderTxnTable(txns) {
+  const above5 = txns.filter(t=>t.avg>5);
+  const slowBadge = document.getElementById('slow-badge');
+  slowBadge.textContent = above5.length + ' above 5s';
+  slowBadge.style.display = above5.length > 0 ? '' : 'none';
+
+  document.getElementById('p-txn-body').innerHTML = txns.map(t=>{
+    const cls = t.avg > 5 ? 'row-slow' : '';
+    const valCls = t.avg > 5 ? 'avg-val' : t.avg > 3 ? 'avg-warn' : 'avg-ok';
+    return `<tr class="${cls}"><td>${t.scenario}</td><td>${t.step}</td><td class="${valCls}">${t.avg.toFixed(2)}</td></tr>`;
+  }).join('');
+
+  if (above5.length > 0) {
+    document.getElementById('above5-wrap').style.display = '';
+    document.getElementById('above5-count').textContent = above5.length + ' transactions';
+    document.getElementById('p-above5-body').innerHTML = above5.map(t=>`<tr class="row-slow"><td>${t.scenario}</td><td>${t.step}</td><td class="avg-val">${t.avg.toFixed(2)}</td></tr>`).join('');
+  } else {
+    document.getElementById('above5-wrap').style.display = 'none';
+  }
+}
+
+function copyReportJSON() {
+  if (!reportData) return;
+  navigator.clipboard.writeText(JSON.stringify(reportData, null, 2))
+    .then(()=>document.getElementById('main-status').textContent='✅ JSON copied to clipboard.')
+    .catch(()=>document.getElementById('main-status').textContent='Select the text manually to copy.');
+}
+
+function downloadExcel() {
+  if (!reportData) { document.getElementById('main-status').textContent='No data to export.'; return; }
+  const d = reportData;
+  const wb = XLSX.utils.book_new();
+
+  const ORANGE='F97316', ORANGE_L='FFF7ED', GREEN_H='5A8C3A', GREEN_L='EFF7E8', RED_L='FEE2E2', RED_T='991B1B', WHITE='FFFFFF';
+  const hStyle = (bg,fc='FFFFFF') => ({font:{bold:true,color:{rgb:fc},name:'Calibri',sz:10},fill:{fgColor:{rgb:bg}},alignment:{wrapText:true,vertical:'top'},border:{top:{style:'thin',color:{rgb:'D1D5DB'}},bottom:{style:'thin',color:{rgb:'D1D5DB'}},left:{style:'thin',color:{rgb:'D1D5DB'}},right:{style:'thin',color:{rgb:'D1D5DB'}}}});
+  const cStyle = (bg=WHITE) => ({font:{color:{rgb:'1E1E2E'},name:'Calibri',sz:10},fill:{fgColor:{rgb:bg}},alignment:{wrapText:true,vertical:'top'},border:{top:{style:'thin',color:{rgb:'D1D5DB'}},bottom:{style:'thin',color:{rgb:'D1D5DB'}},left:{style:'thin',color:{rgb:'D1D5DB'}},right:{style:'thin',color:{rgb:'D1D5DB'}}}});
+  const redStyle = {font:{bold:true,color:{rgb:RED_T},name:'Calibri',sz:10},fill:{fgColor:{rgb:RED_L}},alignment:{horizontal:'center'},border:{top:{style:'thin',color:{rgb:'D1D5DB'}},bottom:{style:'thin',color:{rgb:'D1D5DB'}},left:{style:'thin',color:{rgb:'D1D5DB'}},right:{style:'thin',color:{rgb:'D1D5DB'}}}};
+
+  const ws1 = XLSX.utils.aoa_to_sheet([
+    ['Load Test Configuration'],[''],
+    ['Test Type / Test Tool', d.tool],
+    ['Environment', d.env],
+    ['Version Under Test', d.version],
+    ['Load Level', d.load],
+    ['Total Virtual Users', d.total_vu],
+    ['Scenario Description', (d.scenarios||[]).join('\n')],
+    ['','Number Of Virtual Users','Number Of Iterations','Think Time','Ramp Up'],
+  ]);
+  (d.scenario_config||[]).forEach(sc => { XLSX.utils.sheet_add_aoa(ws1, [[sc.name, sc.vu, sc.iterations, sc.think_time, sc.ramp_up]], {origin:-1}); });
+  ws1['!merges'] = [{s:{r:0,c:0},e:{r:0,c:4}}];
+  ws1['!cols'] = [{wch:28},{wch:22},{wch:20},{wch:18},{wch:16}];
+  XLSX.utils.book_append_sheet(wb, ws1, 'Load Test Configuration');
+
+  const above5 = (d.transactions||[]).filter(t=>t.avg>5);
+  const errLines = 'Overall: '+d.error_pct+'\n'+(d.scenarios||[]).map(s=>s+': 0 %').join('\n');
+  const ws2 = XLSX.utils.aoa_to_sheet([
+    ['Observations'],[''],
+    ['Average Response Time', d.avg_response_time],
+    ['Test Duration (target 60 mins.)', 'Overall: '+d.duration+'\n'+(d.duration_per_scenario||'')],
+    ['Number Of Samples per Scenario', d.samples_per_scenario||''],
+    ['Mendix Metrics (Peak):', 'Application CPU Utilization','Database CPU Utilization','Number Of Database Connections'],
+    ['', d.app_cpu, d.db_cpu, d.db_conn],
+    ['Error Percentage', errLines],
+    ['Error Codes', d.error_codes]
+  ]);
+  ws2['!merges'] = [{s:{r:0,c:0},e:{r:0,c:4}}];
+  ws2['!cols'] = [{wch:28},{wch:22},{wch:22},{wch:24}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Observations');
+
+  const rtRows = [['Detailed Response Time [Secs.]'],['Scenario Name','Test Step','Average Response Time']];
+  (d.transactions||[]).forEach(t => rtRows.push([t.scenario, t.step, t.avg]));
+  if (above5.length > 0) {
+    rtRows.push([],['Transactions above 5 sec.'],['Scenario Name','Test Step','Average Response Time']);
+    above5.forEach(t => rtRows.push([t.scenario, t.step, t.avg]));
+  }
+  const ws3 = XLSX.utils.aoa_to_sheet(rtRows);
+  ws3['!merges'] = [{s:{r:0,c:0},e:{r:0,c:2}}];
+  ws3['!cols'] = [{wch:30},{wch:42},{wch:22}];
+  XLSX.utils.book_append_sheet(wb, ws3, 'Detailed Response Time');
+
+  XLSX.writeFile(wb, 'performance_test_report.xlsx');
+  document.getElementById('main-status').textContent = '✅ Report downloaded: performance_test_report.xlsx';
+}
+
+function downloadPython() {
+  const code = document.getElementById('python-api-code')?.textContent;
+  if (!code) {
+    alert('Python API source is embedded in main.py — see the download from this tool.');
+    return;
+  }
+}
+
+document.getElementById('csv-file').addEventListener('change', function() {
+  const file = this.files[0]; if (!file) return;
+  showLoader('csv-loader', true);
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      reportData = parseCsv(e.target.result);
+      renderPreview(reportData);
+      document.getElementById('csv-zone').classList.add('done');
+      document.getElementById('csv-label').textContent = '✅ ' + file.name + ' loaded successfully';
+      setStatus('csv-status', '✅ Parsed ' + reportData.transactions.length + ' transactions across ' + reportData.scenarios.length + ' scenarios.', 'ok');
+    } catch(err) {
+      setStatus('csv-status', '❌ Parse error: ' + err.message, 'err');
+    } finally {
+      showLoader('csv-loader', false);
+    }
+  };
+  reader.readAsText(file);
+});
+
+const zone = document.getElementById('csv-zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('drag'));
+zone.addEventListener('drop', e => {
+  e.preventDefault(); zone.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) { const dt = new DataTransfer(); dt.items.add(f); document.getElementById('csv-file').files = dt.files; document.getElementById('csv-file').dispatchEvent(new Event('change')); }
+});
+</script>
+</body>
+</html>

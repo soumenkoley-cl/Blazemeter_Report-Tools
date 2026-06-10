@@ -1,0 +1,20 @@
+Label,Average,Samples,Error %
+ASM_S1_01_Launch URL,320,50,0
+ASM_S1_02_Login,2150,50,0
+ASM_S1_03_Click Agents,890,50,0
+ASM_S1_04_Search for Agent,1240,50,0
+ASM_S1_05_Edit Agent,6300,50,2
+ASM_S1_06_Save Agent,5400,50,0
+ASM_S1_07_Logout,410,50,0
+ASM_S2_01_Launch URL,310,50,0
+ASM_S2_02_Login,2090,50,0
+ASM_S2_03_Click Teams,640,50,0
+ASM_S2_04_Edit Team,4800,50,0
+ASM_S2_05_Add Agent to Team,3750,50,1
+ASM_S2_06_Logout,430,50,0
+MB_S1_01_Launch URL,300,50,0
+MB_S1_02_Login,1980,50,0
+MB_S1_03_Broker Dashboard,4250,50,0
+MB_S1_04_Detailed Reports,7600,50,4
+MB_S1_05_Logout,360,50,0
+Overall,2640,900,0.8

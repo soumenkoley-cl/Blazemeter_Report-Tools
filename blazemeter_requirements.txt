@@ -1,0 +1,8 @@
+# Mirror of requirements.txt. Minimum versions so prebuilt wheels exist on
+# Python 3.11-3.13 (pydantic 2.9+ avoids a Rust/MSVC source build on Windows).
+fastapi>=0.111.0
+uvicorn>=0.29.0
+httpx>=0.27.0
+openpyxl>=3.1.2
+python-multipart>=0.0.9
+pydantic>=2.9.0
