@@ -51,7 +51,6 @@ def build_excel(data: dict) -> str:
         ("Environment", data.get("env", "")),
         ("Version Under Test", data.get("version", "")),
         ("Load Level", data.get("load", "")),
-        ("Total Virtual Users", str(data.get("total_vu", ""))),
         ("Scenario Description", "\n".join(data.get("scenarios", []))),
     ]
 

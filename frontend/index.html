@@ -257,6 +257,8 @@
   .cfg-table td { padding: 10px 14px; border: 1px solid var(--border); color: var(--text); }
   .cfg-table thead th { background: var(--surface3); padding: 10px 14px; font-size: 12px; font-weight: 600; color: var(--text2); border: 1px solid var(--border); text-align: center; }
   .cfg-table td:first-child { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: var(--orange); }
+  .cfg-table input.sc-inp { padding: 7px 9px; font-size: 12px; border-radius: 8px; text-align: center; }
+  #m-sc-config-body td:first-child { white-space: nowrap; }
 
   /* OBS TABLE */
   .obs-row { display: grid; grid-template-columns: 220px 1fr; border-bottom: 1px solid var(--border); }
@@ -379,11 +381,21 @@
         <div class="form-group"><label>Environment</label><input id="m-env" value="Performance"></div>
         <div class="form-group"><label>Version under test</label><input id="m-ver" placeholder="e.g. EE-4.38.0-2026.6.1.21549"></div>
         <div class="form-group"><label>Load level</label><input id="m-load" value="1X Load"></div>
-        <div class="form-group"><label>Total virtual users</label><input id="m-vu" placeholder="e.g. 16" type="number"></div>
         <div class="form-group full"><label>Scenario names (one per line)</label>
-          <textarea id="m-scenarios" placeholder="ASM_S1_AgentEdit&#10;ASM_S2_AgentAddRemoveFromTeam&#10;ASM_S4_OfficeAddDeleteNewAddress&#10;MB_S1_BrokerDashboard"></textarea>
+          <textarea id="m-scenarios" onchange="syncScConfigEditor()" placeholder="ASM_S1_AgentEdit&#10;ASM_S2_AgentAddRemoveFromTeam&#10;ASM_S4_OfficeAddDeleteNewAddress&#10;MB_S1_BrokerDashboard"></textarea>
         </div>
       </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><div class="card-icon icon-purple">📊</div>Scenario configuration</div>
+      <div style="font-size:12px; color:var(--text3); margin-bottom:12px;">
+        Edit VUs, iterations, think time and ramp up per scenario. After changing the scenario names above, click <strong>Sync scenarios</strong> to refresh these rows.
+      </div>
+      <table class="cfg-table">
+        <thead><tr><th>Scenario</th><th>VUs</th><th>Iterations</th><th>Think time</th><th>Ramp up</th></tr></thead>
+        <tbody id="m-sc-config-body"></tbody>
+      </table>
+      <button class="btn-sec" style="margin-top:12px" onclick="syncScConfigEditor()">↻ Sync scenarios</button>
     </div>
     <div class="card">
       <div class="card-title"><div class="card-icon icon-orange">📈</div>Observations</div>
@@ -533,6 +545,76 @@ function switchTab(name, btn) {
   ['api','csv','manual','apidocs'].forEach(t => document.getElementById('tab-'+t).style.display = t===name?'':'none');
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
+  if (name === 'manual') populateManual();
+}
+
+// Pre-fill the manual entry form from the currently loaded report (CSV/API),
+// so editing one field and regenerating doesn't wipe the rest (e.g. transactions).
+function populateManual() {
+  const d = reportData;
+  if (!d) return;
+  const set = (id, v) => { const el = document.getElementById(id); if (el && v != null && v !== '—') el.value = v; };
+  set('m-env', d.env);
+  set('m-ver', d.version);
+  set('m-load', d.load);
+  set('m-scenarios', (d.scenarios || []).join('\n'));
+  const art = (d.avg_response_time || '').replace(/s$/, '');
+  set('m-art', art);
+  set('m-dur', d.duration);
+  set('m-cpu', d.app_cpu);
+  set('m-dbcpu', d.db_cpu);
+  set('m-dbconn', d.db_conn);
+  set('m-errcodes', d.error_codes);
+  set('m-txns', (d.transactions || []).map(t => `${t.scenario}, ${t.step}, ${t.avg}`).join('\n'));
+  if (d.scenario_config && d.scenario_config.length) renderScConfigEditor(d.scenario_config);
+  else syncScConfigEditor();
+}
+
+const escAttr = s => String(s == null ? '' : s).replace(/"/g, '&quot;');
+
+// --- Editable scenario configuration table (manual entry) ---
+function scConfigRow(sc) {
+  return `<tr data-sc="${escAttr(sc.name)}">
+    <td>${escAttr(sc.name)}</td>
+    <td><input class="sc-inp" type="number" min="0" value="${sc.vu ?? ''}"></td>
+    <td><input class="sc-inp" type="number" min="0" value="${sc.iterations ?? ''}"></td>
+    <td><input class="sc-inp" value="${escAttr(sc.think_time ?? '—')}"></td>
+    <td><input class="sc-inp" value="${escAttr(sc.ramp_up ?? '—')}"></td>
+  </tr>`;
+}
+
+function renderScConfigEditor(list) {
+  document.getElementById('m-sc-config-body').innerHTML = (list || []).map(scConfigRow).join('');
+}
+
+function readScConfigEditor() {
+  const map = {};
+  document.querySelectorAll('#m-sc-config-body tr').forEach(r => {
+    const name = r.getAttribute('data-sc');
+    if (!name) return;
+    const inp = r.querySelectorAll('input');
+    map[name] = {
+      name,
+      vu: parseInt(inp[0].value) || 0,
+      iterations: parseInt(inp[1].value) || 0,
+      think_time: inp[2].value.trim() || '—',
+      ramp_up: inp[3].value.trim() || '—',
+    };
+  });
+  return map;
+}
+
+// Build a config list for the given scenario names, keeping any values the
+// user already entered for scenarios that still exist; defaults for new ones.
+function buildScConfig(scNames, existing) {
+  return scNames.map(name => existing[name]
+    ? { ...existing[name], name }
+    : { name, vu: 4, iterations: 5, think_time: '—', ramp_up: '1 min' });
+}
+
+function syncScConfigEditor() {
+  const scNames = document.getElementById('m-scenarios').value.trim().split('\n').map(s => s.trim()).filter(Boolean);
+  renderScConfigEditor(buildScConfig(scNames, readScConfigEditor()));
 }
 
 function setStatus(id, msg, type='info') {
@@ -674,22 +756,24 @@ function parseCsv(text) {
 }
 
 function buildFromManual() {
+  const prev = reportData || {};
   const scenarios = document.getElementById('m-scenarios').value.trim().split('\n').map(s=>s.trim()).filter(Boolean);
   const txnRaw = document.getElementById('m-txns').value.trim();
   const txnList = txnRaw ? txnRaw.split('\n').filter(Boolean).map(l=>{const p=l.split(',').map(c=>c.trim());return{scenario:p[0],step:p[1],avg:parseFloat(p[2])||0};}) : [];
   const scNames = scenarios.length ? scenarios : [...new Set(txnList.map(t=>t.scenario))];
-  const vu = parseInt(document.getElementById('m-vu').value)||16;
+  const scConfig = buildScConfig(scNames, readScConfigEditor());
+  const vu = scConfig.reduce((a,c)=>a+(c.vu||0),0) || scNames.length*4;
   const art = document.getElementById('m-art').value.trim();
   reportData = {
     tool:'Load Test / BlazeMeter', env:document.getElementById('m-env').value||'Performance',
     version:document.getElementById('m-ver').value||'—', load:document.getElementById('m-load').value||'1X Load',
     total_vu:vu, scenarios:scNames,
-    scenario_config:scNames.map(sc=>({name:sc,vu:Math.round(vu/Math.max(scNames.length,1)),iterations:5,think_time:'—',ramp_up:'1 min'})),
-    avg_response_time:(art||'—')+(art&&!art.includes('s')?'s':''), error_pct:'0%',
+    scenario_config:scConfig,
+    avg_response_time:(art||'—')+(art&&!art.includes('s')?'s':''), error_pct:prev.error_pct||'0%',
     error_codes:document.getElementById('m-errcodes').value||'No errors found',
     duration:document.getElementById('m-dur').value||'—',
-    duration_per_scenario:scNames.map(sc=>sc+': —').join('\n'),
-    samples_per_scenario:scNames.map(sc=>sc+': —').join('\n'),
+    duration_per_scenario:prev.duration_per_scenario||scNames.map(sc=>sc+': —').join('\n'),
+    samples_per_scenario:prev.samples_per_scenario||scNames.map(sc=>sc+': —').join('\n'),
     app_cpu:document.getElementById('m-cpu').value||'—',
     db_cpu:document.getElementById('m-dbcpu').value||'—',
     db_conn:document.getElementById('m-dbconn').value||'—',
@@ -706,7 +790,6 @@ function renderPreview(d) {
 
   document.getElementById('p-metrics').innerHTML = `
     <div class="metric-box mb-orange"><div class="m-lbl">Avg response time</div><div class="m-val" style="color:var(--orange)">${d.avg_response_time}</div></div>
-    <div class="metric-box mb-purple"><div class="m-lbl">Total virtual users</div><div class="m-val" style="color:var(--purple)">${d.total_vu}</div></div>
     <div class="metric-box mb-teal"><div class="m-lbl">Transactions</div><div class="m-val" style="color:var(--teal)">${allTxns.length}</div></div>
     <div class="metric-box mb-pink"><div class="m-lbl">Error rate</div><div class="m-val" style="color:${errNum>0?'var(--red)':'var(--green)'}">${d.error_pct}</div></div>
     <div class="metric-box mb-orange"><div class="m-lbl">Above 5s</div><div class="m-val" style="color:${above5.length>0?'var(--red)':'var(--green)'}">${above5.length}</div></div>
@@ -811,7 +894,6 @@ function downloadExcel() {
     ['Environment', d.env],
     ['Version Under Test', d.version],
     ['Load Level', d.load],
-    ['Total Virtual Users', d.total_vu],
     ['Scenario Description', (d.scenarios||[]).join('\n')],
     ['','Number Of Virtual Users','Number Of Iterations','Think Time','Ramp Up'],
   ]);

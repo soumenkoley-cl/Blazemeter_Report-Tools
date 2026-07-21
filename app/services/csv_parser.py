@@ -33,7 +33,7 @@ def parse_csv_content(content: str) -> dict:
         parts = label.split("_")
         scenario = "_".join(parts[:2]) if len(parts) >= 2 else parts[0]
 
-        txn_list.append({"scenario": scenario, "step": label, "avg": round(avg_sec, 2)})
+        txn_list.append({"scenario": scenario, "step": label, "avg": round(avg_sec, 2), "samples": samples})
         if scenario not in scenarios:
             scenarios[scenario] = {"samples": 0, "errors": 0}
         scenarios[scenario]["samples"] += samples
@@ -42,7 +42,12 @@ def parse_csv_content(content: str) -> dict:
         )
 
     scenario_names = list(scenarios.keys())
-    overall_avg = round(sum(t["avg"] for t in txn_list) / len(txn_list), 2) if txn_list else 0
+    weighted_samples = sum(t["samples"] for t in txn_list)
+    overall_avg = (
+        round(sum(t["avg"] * t["samples"] for t in txn_list) / weighted_samples, 2)
+        if weighted_samples > 0
+        else round(sum(t["avg"] for t in txn_list) / len(txn_list), 2) if txn_list else 0
+    )
     total_samples = sum(v["samples"] for v in scenarios.values())
     total_errors = sum(v["errors"] for v in scenarios.values())
     err_pct = round((total_errors / total_samples) * 100, 1) if total_samples > 0 else 0
